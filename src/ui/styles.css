@@ -9,6 +9,7 @@
   --text-secondary: #5c6578;
   --border-subtle: #e5e8ef;
   --success: #16794f;
+  --warning: #b45309;
   --error: #c62828;
   --shadow-card: 0 18px 45px rgba(31, 36, 48, 0.08);
 }
@@ -364,6 +365,10 @@ body {
 
 .pomo-feedback[data-tone='success'] {
   color: var(--success);
+}
+
+.pomo-feedback[data-tone='warning'] {
+  color: var(--warning);
 }
 
 .pomo-feedback[data-tone='error'] {

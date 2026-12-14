@@ -50,6 +50,13 @@ export class WebAudioSoundPlayer implements SoundPlayer {
     }
   }
 
+  /** 以调用时刻的音频上下文时间为基准排程双音节提示音 */
+  private schedulePhaseCompleteTones(ctx: AudioContext): void {
+    const now = ctx.currentTime;
+    this.scheduleTone(ctx, 523.25, now, 0.18, 0.16);
+    this.scheduleTone(ctx, 659.25, now + 0.2, 0.24, 0.18);
+  }
+
   /** 播放温和的双音节阶段完成提示音 */
   public playPhaseComplete(muted: boolean): void {
     if (muted) {
@@ -60,13 +67,18 @@ export class WebAudioSoundPlayer implements SoundPlayer {
       if (!ctx) {
         return;
       }
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
+      if (ctx.state === 'running') {
+        this.schedulePhaseCompleteTones(ctx);
+      } else if (ctx.state === 'suspended') {
+        void ctx
+          .resume()
+          .then(() => {
+            if (ctx.state === 'running') {
+              this.schedulePhaseCompleteTones(ctx);
+            }
+          })
+          .catch(() => {});
       }
-
-      const now = ctx.currentTime;
-      this.scheduleTone(ctx, 523.25, now, 0.18, 0.16);
-      this.scheduleTone(ctx, 659.25, now + 0.2, 0.24, 0.18);
     } catch {
       // 安全静默失败，绝不抛出未捕获异常
     }

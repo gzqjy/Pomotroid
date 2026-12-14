@@ -54,6 +54,7 @@ export function mountPomodoroApp(
 
   const initialConfig = loadConfig(storage);
   const initialStats = loadDailyStats(storage, dateProvider);
+  let lastPersistedStatsDate = initialStats.date;
 
   const timer = new PomodoroTimer({
     config: initialConfig,
@@ -67,6 +68,7 @@ export function mountPomodoroApp(
         },
         storage,
       );
+      lastPersistedStatsDate = event.statsDate;
       soundPlayer.playPhaseComplete(timer.getSnapshot().config.muted);
     },
   });
@@ -92,13 +94,13 @@ export function mountPomodoroApp(
           </button>
         </header>
 
-        <section class="pomo-stage" aria-live="polite">
-          <div class="pomo-stage-meta">
+        <section class="pomo-stage">
+          <div class="pomo-stage-meta" aria-live="polite">
             <span class="pomo-phase-badge" data-testid="phase-label">专注</span>
             <span class="pomo-status-pill" data-testid="status-label">待开始</span>
           </div>
 
-          <div class="pomo-time" data-testid="time-display">25:00</div>
+          <div class="pomo-time" data-testid="time-display" role="timer">25:00</div>
 
           <div class="pomo-progress-track" aria-hidden="true">
             <div class="pomo-progress-fill" data-testid="progress-fill"></div>
@@ -273,7 +275,10 @@ export function mountPomodoroApp(
   }
 
   /** 设置配置表单反馈文案 */
-  function setFeedback(message: string, tone: 'idle' | 'success' | 'error'): void {
+  function setFeedback(
+    message: string,
+    tone: 'idle' | 'success' | 'warning' | 'error',
+  ): void {
     feedbackEl.textContent = message;
     feedbackEl.dataset.tone = tone;
   }
@@ -300,7 +305,13 @@ export function mountPomodoroApp(
     }
 
     const now = nowProvider();
-    const elapsedSeconds = Math.floor((now - lastAnchorTimeMs) / 1000);
+    const deltaMs = now - lastAnchorTimeMs;
+    if (deltaMs < 0) {
+      lastAnchorTimeMs = now;
+      return;
+    }
+
+    const elapsedSeconds = Math.floor(deltaMs / 1000);
     if (elapsedSeconds <= 0) {
       return;
     }
@@ -328,9 +339,9 @@ export function mountPomodoroApp(
       return;
     }
 
-    const dateRolledOver = timer.syncDate();
+    timer.syncDate();
     const snapshot = timer.getSnapshot();
-    if (dateRolledOver) {
+    if (snapshot.statsDate !== lastPersistedStatsDate) {
       saveDailyStats(
         {
           date: snapshot.statsDate,
@@ -338,6 +349,7 @@ export function mountPomodoroApp(
         },
         storage,
       );
+      lastPersistedStatsDate = snapshot.statsDate;
     }
 
     const phaseLabel = PHASE_LABELS[snapshot.phase];
@@ -431,20 +443,36 @@ export function mountPomodoroApp(
     const statusBefore = timer.getSnapshot().status;
     timer.updateConfig(validation.value);
     const updatedConfig = timer.getSnapshot().config;
-    saveConfig(updatedConfig, storage);
+    const persisted = saveConfig(updatedConfig, storage);
     syncInputsFromConfig();
     render();
 
-    if (statusBefore === 'idle') {
-      setFeedback('设置已保存并立即生效', 'success');
+    if (persisted) {
+      if (statusBefore === 'idle') {
+        setFeedback('设置已保存并立即生效', 'success');
+      } else {
+        setFeedback('设置已保存，将在下次重置或切段后生效', 'success');
+      }
+    } else if (statusBefore === 'idle') {
+      setFeedback(
+        '本地存储写入失败，当前设置仅本次会话立即生效，刷新后将恢复默认',
+        'warning',
+      );
     } else {
-      setFeedback('设置已保存，将在下次重置或切段后生效', 'success');
+      setFeedback(
+        '本地存储写入失败，当前设置仅本次会话在下次重置或切段后生效，刷新后将恢复默认',
+        'warning',
+      );
     }
   };
 
   const handleVisibilityChange = (): void => {
     if (document.visibilityState === 'visible') {
-      flushElapsedTime();
+      if (lastAnchorTimeMs !== null) {
+        flushElapsedTime();
+      } else {
+        render();
+      }
     }
   };
 
