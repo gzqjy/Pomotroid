@@ -1,0 +1,20 @@
+{
+  "name": "pomotroid",
+  "version": "1.0.0",
+  "private": true,
+  "description": "轻量级中文番茄时钟 Web 应用（Vite + TypeScript + 原生 DOM）",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "jsdom": "^26.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
